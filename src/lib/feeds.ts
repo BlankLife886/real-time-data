@@ -1,0 +1,280 @@
+import type { FeedSource } from "./types";
+
+/**
+ * 优先选用更新频繁、带可靠 pubDate 的公开 RSS。
+ * Google News 刷新快，适合小时级实时窗口。
+ */
+export const FEEDS: FeedSource[] = [
+  {
+    id: "gnews-zh-top",
+    name: "谷歌新闻·要闻",
+    url: "https://news.google.com/rss?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "gnews-zh-world",
+    name: "谷歌新闻·国际",
+    url: "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FtVnVHZ0pKVGlnQVAB?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "gnews-zh-biz",
+    name: "谷歌新闻·财经",
+    url: "https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtVnVHZ0pKVGlnQVAB?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+    defaultCategory: "经济",
+    language: "zh",
+  },
+  {
+    id: "gnews-zh-sports",
+    name: "谷歌新闻·体育",
+    url: "https://news.google.com/rss/topics/CAAqKggKIiRDQkFTRlFvSUwyMHZNRFp1ZEdvU0JYcG9MVU5PR2dKRFRpZ0FQAQ?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+    defaultCategory: "体育",
+    language: "zh",
+  },
+  {
+    id: "cna-world",
+    name: "中央社·国际",
+    url: "https://feeds.feedburner.com/rsscna/intworld",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "bbc-zh",
+    name: "BBC 中文",
+    url: "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "dw-zh",
+    name: "德国之声",
+    url: "https://rss.dw.com/rdf/rss-chi-all",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "rfi-zh",
+    name: "法广",
+    url: "https://www.rfi.fr/cn/rss",
+    defaultCategory: "国际",
+    language: "zh",
+  },
+  {
+    id: "nyt-world",
+    name: "纽约时报·世界",
+    url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "guardian-world",
+    name: "卫报·世界",
+    url: "https://www.theguardian.com/world/rss",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "bbc-world",
+    name: "BBC·世界",
+    url: "https://feeds.bbci.co.uk/news/world/rss.xml",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "bbc-business",
+    name: "BBC·商业",
+    url: "https://feeds.bbci.co.uk/news/business/rss.xml",
+    defaultCategory: "经济",
+    language: "en",
+  },
+  {
+    id: "npr-world",
+    name: "NPR·世界",
+    url: "https://feeds.npr.org/1004/rss.xml",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "npr-business",
+    name: "NPR·商业",
+    url: "https://feeds.npr.org/1006/rss.xml",
+    defaultCategory: "经济",
+    language: "en",
+    // 周末更新稀疏，24h 窗口会整体拒收
+    lookbackHours: 72,
+  },
+  {
+    id: "nyt-asia",
+    name: "纽约时报·亚太",
+    url: "https://rss.nytimes.com/services/xml/rss/nyt/AsiaPacific.xml",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "guardian-tech",
+    name: "卫报·科技",
+    url: "https://www.theguardian.com/technology/rss",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "cnbc-world",
+    name: "CNBC·世界",
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362",
+    defaultCategory: "经济",
+    language: "en",
+  },
+  {
+    id: "aljazeera-rss",
+    name: "半岛电视台·全部",
+    url: "https://www.aljazeera.com/xml/rss/all.xml",
+    defaultCategory: "国际",
+    language: "en",
+  },
+  {
+    id: "techcrunch",
+    name: "TechCrunch",
+    url: "https://techcrunch.com/feed/",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "theverge",
+    name: "The Verge",
+    url: "https://www.theverge.com/rss/index.xml",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "arstechnica",
+    name: "Ars Technica",
+    url: "http://feeds.arstechnica.com/arstechnica/index",
+    defaultCategory: "科技",
+    language: "en",
+  },
+
+  // ——— 中文科技/长内容 ———
+  {
+    id: "sspai-feed",
+    name: "少数派",
+    url: "https://sspai.com/feed",
+    defaultCategory: "科技",
+    language: "zh",
+    lookbackHours: 48,
+  },
+  {
+    id: "36kr-feed",
+    name: "36氪",
+    url: "https://36kr.com/feed",
+    defaultCategory: "科技",
+    language: "zh",
+  },
+  {
+    id: "ifanr-feed",
+    name: "爱范儿",
+    url: "https://www.ifanr.com/feed",
+    defaultCategory: "科技",
+    language: "zh",
+    lookbackHours: 48,
+  },
+
+  // ——— 产品/创投 ———
+  {
+    id: "producthunt-feed",
+    name: "Product Hunt",
+    url: "https://www.producthunt.com/feed",
+    defaultCategory: "科技",
+    language: "en",
+    lookbackHours: 48,
+  },
+  // ——— 学术 ———
+  {
+    id: "arxiv-ai",
+    name: "arXiv·AI 论文",
+    url: "https://rss.arxiv.org/rss/cs.AI",
+    defaultCategory: "科技",
+    language: "en",
+    // 每个工作日集中发布一批；周末 feed 直接清空（skipDays），
+    // 周一凌晨恢复前最长要回看整个周末 + 周五那批
+    lookbackHours: 96,
+  },
+
+  // ——— AI 前沿：Cursor / OpenAI / Anthropic(Claude Code) ———
+  {
+    id: "cursor-forum",
+    name: "Cursor·官方论坛",
+    url: "https://forum.cursor.com/latest.rss",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "cursor-changelog",
+    name: "Cursor·更新日志",
+    url: "https://cursor.com/changelog/rss.xml",
+    defaultCategory: "科技",
+    language: "en",
+    lookbackHours: 24 * 14,
+  },
+  {
+    id: "openai-news",
+    name: "OpenAI·官方",
+    url: "https://openai.com/news/rss.xml",
+    defaultCategory: "科技",
+    language: "en",
+    lookbackHours: 24 * 7,
+  },
+  {
+    id: "openai-forum",
+    name: "OpenAI·社区论坛",
+    url: "https://community.openai.com/latest.rss",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "sam-altman-blog",
+    name: "Sam Altman·博客",
+    url: "https://blog.samaltman.com/posts.atom",
+    defaultCategory: "科技",
+    language: "en",
+    // CEO 博客更新极慢，保留一年内文章
+    lookbackHours: 24 * 365,
+  },
+  {
+    id: "claude-code-releases",
+    name: "Claude Code·发布",
+    url: "https://github.com/anthropics/claude-code/releases.atom",
+    defaultCategory: "科技",
+    language: "en",
+    lookbackHours: 24 * 14,
+  },
+  {
+    id: "reddit-ai",
+    name: "Reddit·AI社区",
+    url: "https://www.reddit.com/r/cursor+ClaudeAI+OpenAI/new/.rss",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "gnews-ai-openai",
+    name: "谷歌新闻·OpenAI",
+    url: "https://news.google.com/rss/search?q=OpenAI%20OR%20%22Sam%20Altman%22%20when:1d&hl=en-US&gl=US&ceid=US:en",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "gnews-ai-anthropic",
+    name: "谷歌新闻·Anthropic",
+    url: "https://news.google.com/rss/search?q=Anthropic%20OR%20%22Claude%20Code%22%20OR%20%22Dario%20Amodei%22%20when:1d&hl=en-US&gl=US&ceid=US:en",
+    defaultCategory: "科技",
+    language: "en",
+  },
+  {
+    id: "gnews-ai-cursor",
+    name: "谷歌新闻·Cursor",
+    url: "https://news.google.com/rss/search?q=%22Cursor%20AI%22%20OR%20Anysphere%20OR%20%22Michael%20Truell%22%20when:1d&hl=en-US&gl=US&ceid=US:en",
+    defaultCategory: "科技",
+    language: "en",
+  },
+];
