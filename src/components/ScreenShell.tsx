@@ -2,37 +2,84 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DrawerProvider } from "./drawer";
 import { useLiveClock } from "./ui";
 
-const NAV = [
-  { href: "/", label: "总览" },
-  { href: "/search", label: "搜索" },
-  { href: "/live", label: "实时快讯" },
-  { href: "/hot", label: "热榜" },
-  { href: "/twitter", label: "推特" },
-  { href: "/weibo", label: "微博" },
-  { href: "/xhs", label: "小红书" },
-  { href: "/telegram", label: "TG" },
-  { href: "/ldxp", label: "小铺" },
-  { href: "/hotdeals", label: "爆款" },
-  { href: "/xianyu", label: "闲鱼" },
-  { href: "/priceai", label: "卡网聚合" },
-  { href: "/arb", label: "套利" },
-  { href: "/jobs", label: "招聘" },
-  { href: "/leads", label: "需求" },
-  { href: "/sites", label: "导航" },
-  { href: "/watch", label: "订阅" },
-  { href: "/gov", label: "政务" },
-  { href: "/ai", label: "AI 雷达" },
-  { href: "/github", label: "GitHub" },
-  { href: "/linuxdo", label: "L站" },
-  { href: "/video", label: "视频" },
-  { href: "/stocks", label: "股票" },
-  { href: "/sources", label: "信源" },
-  { href: "/settings", label: "设置" },
+interface NavItem {
+  href: string;
+  label: string;
+}
+
+interface NavGroup {
+  label: string;
+  /** 有 href 表示顶级直达项，无 href 表示下拉分组 */
+  href?: string;
+  items?: NavItem[];
+}
+
+/** 25+ 个页面按用途分组：常用直达 + 5 个下拉，小屏收进抽屉 */
+const NAV_GROUPS: NavGroup[] = [
+  { label: "总览", href: "/" },
+  { label: "异动", href: "/pulse" },
+  {
+    label: "资讯",
+    items: [
+      { href: "/live", label: "实时快讯" },
+      { href: "/hot", label: "热榜" },
+      { href: "/brief", label: "AI 简报" },
+      { href: "/ai", label: "AI 雷达" },
+      { href: "/github", label: "GitHub" },
+      { href: "/linuxdo", label: "L站" },
+      { href: "/video", label: "视频" },
+      { href: "/gov", label: "政务" },
+    ],
+  },
+  {
+    label: "社交",
+    items: [
+      { href: "/twitter", label: "推特" },
+      { href: "/weibo", label: "微博" },
+      { href: "/xhs", label: "小红书" },
+      { href: "/telegram", label: "Telegram" },
+    ],
+  },
+  {
+    label: "交易",
+    items: [
+      { href: "/xianyu", label: "闲鱼" },
+      { href: "/hotdeals", label: "爆款好价" },
+      { href: "/ldxp", label: "链动小铺" },
+      { href: "/priceai", label: "卡网聚合" },
+      { href: "/arb", label: "套利引擎" },
+      { href: "/stocks", label: "股票" },
+    ],
+  },
+  {
+    label: "商机",
+    items: [
+      { href: "/jobs", label: "招聘" },
+      { href: "/leads", label: "客户需求" },
+    ],
+  },
+  {
+    label: "工具",
+    items: [
+      { href: "/search", label: "全局搜索" },
+      { href: "/ask", label: "问数据" },
+      { href: "/sites", label: "网站导航" },
+      { href: "/watch", label: "订阅雷达" },
+      { href: "/sources", label: "信源体检" },
+      { href: "/tv", label: "TV 轮播" },
+      { href: "/settings", label: "设置" },
+    ],
+  },
 ];
+
+/** 扁平顺序（左右方向键按此切换） */
+const NAV: NavItem[] = NAV_GROUPS.flatMap((g) =>
+  g.href ? [{ href: g.href, label: g.label }] : (g.items ?? []),
+);
 
 /** 时钟独立成组件：每秒的 setState 只重渲染这一个 span，而不是整个页面框架 */
 function Clock() {
@@ -71,6 +118,120 @@ function useArrowNav(pathname: string) {
   }, [pathname, router]);
 }
 
+/** 分组导航：顶级直达 + 下拉分组；当前页所在分组高亮 */
+function GroupNav({ pathname }: { pathname: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+
+  /* 路由变化或点击外部时收起下拉 */
+  useEffect(() => setOpen(null), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".nav-group"))
+        setOpen(null);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  return (
+    <nav className="screen-nav">
+      {NAV_GROUPS.map((g) => {
+        if (g.href) {
+          return (
+            <Link
+              key={g.label}
+              href={g.href}
+              className={pathname === g.href ? "on" : ""}
+              aria-current={pathname === g.href ? "page" : undefined}
+            >
+              {g.label}
+            </Link>
+          );
+        }
+        const activeItem = g.items?.find((i) => i.href === pathname);
+        const isOpen = open === g.label;
+        return (
+          <span key={g.label} className="nav-group">
+            <button
+              type="button"
+              className={`nav-group-btn ${activeItem ? "on" : ""} ${isOpen ? "expanded" : ""}`}
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : g.label)}
+            >
+              {activeItem ? `${g.label} · ${activeItem.label}` : g.label}
+              <i className="nav-caret" aria-hidden />
+            </button>
+            {isOpen && (
+              <div className="nav-drop">
+                {g.items?.map((i) => (
+                  <Link
+                    key={i.href}
+                    href={i.href}
+                    className={pathname === i.href ? "on" : ""}
+                  >
+                    {i.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** 小屏汉堡菜单：整屏抽屉按分组罗列全部页面 */
+function MobileNav({ pathname }: { pathname: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="nav-burger"
+        aria-label="打开菜单"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span />
+        <span />
+        <span />
+      </button>
+      {open && (
+        <div className="nav-sheet" role="dialog" aria-label="页面菜单">
+          <div className="nav-sheet-head">
+            <b>全部页面</b>
+            <button type="button" onClick={() => setOpen(false)} aria-label="关闭">
+              ✕
+            </button>
+          </div>
+          {NAV_GROUPS.map((g) => (
+            <div key={g.label} className="nav-sheet-group">
+              <em>{g.label}</em>
+              <div className="nav-sheet-links">
+                {(g.href ? [{ href: g.href, label: g.label }] : (g.items ?? [])).map(
+                  (i) => (
+                    <Link
+                      key={i.href}
+                      href={i.href}
+                      className={pathname === i.href ? "on" : ""}
+                    >
+                      {i.label}
+                    </Link>
+                  ),
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ScreenShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   useArrowNav(pathname);
@@ -86,21 +247,11 @@ export function ScreenShell({ children }: { children: ReactNode }) {
             <p>REAL-TIME INTELLIGENCE · 上海时区</p>
           </div>
         </div>
-        <nav className="screen-nav">
-          {NAV.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={pathname === n.href ? "on" : ""}
-              aria-current={pathname === n.href ? "page" : undefined}
-            >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
+        <GroupNav pathname={pathname} />
         <div className="screen-clock">
           <Clock />
         </div>
+        <MobileNav pathname={pathname} />
       </header>
       {children}
       <footer className="screen-foot">

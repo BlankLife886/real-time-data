@@ -32,6 +32,10 @@ export function scheduleWarmup() {
   const tick = setInterval(() => {
     void warmup().catch(() => {});
     void checkpointDb();
+    /* 异动雷达：预热让落库更新后，扫一轮关键词加速与历史低价并推送 */
+    void import("@/lib/pulse")
+      .then((m) => m.scanPulseAlerts())
+      .catch(() => {});
   }, 8 * 60_000);
   tick.unref();
 }

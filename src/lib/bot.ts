@@ -11,6 +11,9 @@ const HELP = `我能帮你查数据、订监控、发报告：
 
 📊 查数据
 · 报告 —— 当前全站数据快照
+· 简报 —— AI 分析师级简报（需配置服务端 AI）
+· 异动 —— 关键词加速信号（热点提前量）
+· 问 <问题> —— 对全站数据库自然语言问答
 · 新闻 / 热榜 —— 最新热点
 · github —— 今日 GitHub 热门
 · 套利 —— 跨源套利机会 Top
@@ -235,6 +238,29 @@ export async function handleBotCommand(input: string): Promise<string> {
   if (/^报告$/.test(text)) {
     const { buildReport } = await import("./report");
     return buildReport();
+  }
+  if (/^简报$/.test(text)) {
+    const { serverBrief } = await import("./brief");
+    return serverBrief();
+  }
+  if (/^异动$/.test(text)) {
+    const { getPulse } = await import("./pulse");
+    const p = getPulse();
+    const top = p.spikes.slice(0, 8);
+    if (!top.length) return "当前没有显著的关键词异动信号（需要几小时数据积累）。";
+    return [
+      "🚨 关键词异动 Top：",
+      ...top.map(
+        (s, n) =>
+          `${n + 1}. ${s.token} —— ${s.velocity}× 加速，${s.recent} 条/时，覆盖 ${s.platforms.slice(0, 4).join("/")}（分 ${s.score}）`,
+      ),
+      "详情看 /pulse 页面",
+    ].join("\n");
+  }
+  const ask = /^问\s+(.+)$/.exec(text);
+  if (ask) {
+    const { serverAsk } = await import("./ask");
+    return serverAsk(ask[1]);
   }
   if (/^(新闻|热榜|热点)$/.test(text)) return cmdNews();
   if (/^(github|gh)$/i.test(lower)) return cmdGithub();

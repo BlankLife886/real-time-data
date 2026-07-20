@@ -506,6 +506,97 @@ export function exportPriceHistory(days: number): Array<Record<string, unknown>>
     .all(since) as Array<Record<string, unknown>>;
 }
 
+/* ——— 热点异动雷达 ——— */
+
+export interface RecentTitleRow {
+  id: string;
+  title: string;
+  url: string;
+  source: string;
+  platform: string;
+  firstSeen: number;
+  heat: number | null;
+}
+
+/** 近 N 小时首次入库的条目（异动检测的原料） */
+export function queryRecentTitles(hours: number): RecentTitleRow[] {
+  const since = Date.now() - hours * 3_600_000;
+  return getDb()
+    .prepare(
+      `SELECT id, title, url, source, platform, first_seen AS firstSeen, heat
+       FROM news_items WHERE first_seen >= ?
+       ORDER BY first_seen DESC LIMIT 20000`,
+    )
+    .all(since) as RecentTitleRow[];
+}
+
+/* ——— 价格买点（历史分位数） ——— */
+
+export interface BuyPoint {
+  productId: string;
+  name: string;
+  platform: string;
+  current: number;
+  min: number;
+  max: number;
+  /** 当前价在历史区间中的位置 0-100（0 = 历史最低） */
+  percentile: number;
+  samples: number;
+  spanDays: number;
+}
+
+/**
+ * 各商品当前价的历史分位数：低分位 = 好买点。
+ * 只看有 ≥8 个样本且跨度 ≥2 天的商品，样本太少算不出有意义的分位。
+ */
+export function queryBuyPoints(): BuyPoint[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT product_id AS productId, name, platform, lowest, t
+       FROM priceai_history WHERE lowest IS NOT NULL AND lowest > 0
+       ORDER BY product_id, t`,
+    )
+    .all() as Array<{
+    productId: string;
+    name: string;
+    platform: string;
+    lowest: number;
+    t: number;
+  }>;
+
+  const byProduct = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const arr = byProduct.get(r.productId);
+    if (arr) arr.push(r);
+    else byProduct.set(r.productId, [r]);
+  }
+
+  const out: BuyPoint[] = [];
+  for (const arr of byProduct.values()) {
+    if (arr.length < 8) continue;
+    const spanDays = (arr[arr.length - 1].t - arr[0].t) / 86_400_000;
+    if (spanDays < 2) continue;
+    const last = arr[arr.length - 1];
+    const prices = arr.map((r) => r.lowest);
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    const below = prices.filter((p) => p < last.lowest).length;
+    out.push({
+      productId: last.productId,
+      name: last.name,
+      platform: last.platform,
+      current: last.lowest,
+      min,
+      max,
+      percentile: Math.round((below / prices.length) * 100),
+      samples: arr.length,
+      spanDays: Math.round(spanDays * 10) / 10,
+    });
+  }
+  return out.sort((a, b) => a.percentile - b.percentile);
+}
+
 /** 落库总量概览（用于首页/调试） */
 export function queryDbStats(): { items: number; prices: number; health: number } {
   const db = getDb();

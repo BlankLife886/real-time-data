@@ -8,7 +8,7 @@ import { assertPublicTarget, clientKey, rateLimit } from "@/lib/ssrf";
 
 export const dynamic = "force-dynamic";
 
-type AiTask = "news" | "repo" | "translate" | "brief" | "ping";
+type AiTask = "news" | "repo" | "translate" | "brief" | "digest" | "ask" | "ping";
 
 interface AiRequest {
   task: AiTask;
@@ -46,6 +46,9 @@ const SYSTEM: Record<AiTask, string> = {
     "【值得关注】2-3 条次要但有潜力的动向。总长 300 字以内。",
   ].join("\n"),
   ping: "你是连通性测试助手。无论用户说什么，只回复：pong",
+  /* digest / ask 的系统提示词在 lib 里维护，这里运行时注入 */
+  digest: "",
+  ask: "",
 };
 
 export async function POST(request: Request) {
@@ -61,9 +64,11 @@ export async function POST(request: Request) {
   }
 
   const { task, content, config } = body;
-  if (!task || !SYSTEM[task]) {
+  if (!task || !(task in SYSTEM)) {
     return NextResponse.json({ error: "未知任务类型" }, { status: 400 });
   }
+  if (task === "digest") SYSTEM.digest = (await import("@/lib/brief")).DIGEST_SYSTEM;
+  if (task === "ask") SYSTEM.ask = (await import("@/lib/ask")).ASK_SYSTEM;
   if (!config?.baseUrl || !config.apiKey || !config.model) {
     return NextResponse.json(
       { error: "AI 接口未配置，请先到「设置」页填写 Base URL / API Key / 模型" },
