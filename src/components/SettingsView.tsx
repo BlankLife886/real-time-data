@@ -14,6 +14,18 @@ interface PushConfig {
   serverchanKey: string;
   tgBotToken: string;
   tgChatId: string;
+  feishuWebhook: string;
+  feishuAppId: string;
+  feishuAppSecret: string;
+  smtpHost: string;
+  smtpPort: string;
+  smtpUser: string;
+  smtpPass: string;
+  mailTo: string;
+  reportHours: string;
+  aiBase: string;
+  aiKey: string;
+  aiModel: string;
 }
 
 const EMPTY_PUSH: PushConfig = {
@@ -21,6 +33,18 @@ const EMPTY_PUSH: PushConfig = {
   serverchanKey: "",
   tgBotToken: "",
   tgChatId: "",
+  feishuWebhook: "",
+  feishuAppId: "",
+  feishuAppSecret: "",
+  smtpHost: "",
+  smtpPort: "465",
+  smtpUser: "",
+  smtpPass: "",
+  mailTo: "",
+  reportHours: "",
+  aiBase: "",
+  aiKey: "",
+  aiModel: "",
 };
 
 export function SettingsView() {
@@ -35,16 +59,47 @@ export function SettingsView() {
   const [push, setPush] = useState<PushConfig>(EMPTY_PUSH);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const [botRunning, setBotRunning] = useState(false);
 
   useEffect(() => {
     setS(loadSettings());
     fetch("/api/notify", { cache: "no-store" })
-      .then((r) => r.json() as Promise<{ config?: PushConfig }>)
+      .then(
+        (r) => r.json() as Promise<{ config?: PushConfig; bot?: { running: boolean } }>,
+      )
       .then((j) => {
         if (j.config) setPush({ ...EMPTY_PUSH, ...j.config });
+        setBotRunning(Boolean(j.bot?.running));
       })
       .catch(() => {});
   }, []);
+
+  const sendReportNow = async () => {
+    setPushBusy(true);
+    setPushMsg(null);
+    try {
+      const r = await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report: true }),
+      });
+      const j = (await r.json()) as {
+        ok: boolean;
+        results?: Array<{ channel: string; ok: boolean; error?: string }>;
+      };
+      setPushMsg(
+        !j.results || j.results.length === 0
+          ? "未配置任何通道，无法发送"
+          : j.results
+              .map((x) => `${x.channel}${x.ok ? " ✓" : ` ✗ ${x.error ?? ""}`}`)
+              .join(" · "),
+      );
+    } catch {
+      setPushMsg("请求失败");
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const savePush = async (thenTest = false) => {
     setPushBusy(true);
@@ -422,7 +477,180 @@ export function SettingsView() {
             </div>
             <em className="dim">
               推送配置保存在服务端 .data/notify.json（后台监控进程要用），只在本机流转。
-              配任意一个通道即可；三个都配则同时推送。
+              配任意一个通道即可；多个通道会同时推送。
+            </em>
+          </div>
+        </Panel>
+
+        <Panel
+          title="飞书 & 邮箱机器人"
+          subtitle={`BOT · 数据推送 + 对话交互${botRunning ? " · 🟢 飞书机器人在线" : ""}`}
+          className="col-12 settings-panel"
+        >
+          <div className="form">
+            <div className="push-grid">
+              <label>
+                <span>飞书群机器人 Webhook（推送）</span>
+                <input
+                  value={push.feishuWebhook}
+                  placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/…"
+                  spellCheck={false}
+                  onChange={(e) =>
+                    setPush((p) => ({ ...p, feishuWebhook: e.target.value.trim() }))
+                  }
+                />
+                <em className="dim">飞书群 → 设置 → 群机器人 → 添加「自定义机器人」，复制 Webhook</em>
+              </label>
+              <label>
+                <span>定时报告时刻（小时）</span>
+                <input
+                  value={push.reportHours}
+                  placeholder="如 9,21（每天早 9 晚 9 各发一次，留空不发）"
+                  spellCheck={false}
+                  onChange={(e) => setPush((p) => ({ ...p, reportHours: e.target.value }))}
+                />
+                <em className="dim">按上海时区整点发送数据报告到所有已配置通道</em>
+              </label>
+              <label>
+                <span>飞书应用 App ID（对话机器人）</span>
+                <input
+                  value={push.feishuAppId}
+                  placeholder="cli_…"
+                  spellCheck={false}
+                  onChange={(e) =>
+                    setPush((p) => ({ ...p, feishuAppId: e.target.value.trim() }))
+                  }
+                />
+                <em className="dim">
+                  open.feishu.cn 建自建应用 → 开通「机器人」→ 事件订阅选「长连接」并订阅
+                  「接收消息 im.message.receive_v1」→ 开通读写消息权限并发布版本
+                </em>
+              </label>
+              <label>
+                <span>飞书应用 App Secret</span>
+                <input
+                  value={push.feishuAppSecret}
+                  type="password"
+                  placeholder="应用凭证里的 App Secret"
+                  spellCheck={false}
+                  onChange={(e) =>
+                    setPush((p) => ({ ...p, feishuAppSecret: e.target.value.trim() }))
+                  }
+                />
+                <em className="dim">保存后自动上线；给机器人私聊发「帮助」试试</em>
+              </label>
+              <label>
+                <span>SMTP 服务器 / 端口</span>
+                <div className="form-inline">
+                  <input
+                    value={push.smtpHost}
+                    placeholder="smtp.qq.com"
+                    spellCheck={false}
+                    onChange={(e) =>
+                      setPush((p) => ({ ...p, smtpHost: e.target.value.trim() }))
+                    }
+                  />
+                  <input
+                    value={push.smtpPort}
+                    placeholder="465"
+                    style={{ maxWidth: "5.5rem" }}
+                    spellCheck={false}
+                    onChange={(e) =>
+                      setPush((p) => ({ ...p, smtpPort: e.target.value.trim() }))
+                    }
+                  />
+                </div>
+                <em className="dim">QQ邮箱 smtp.qq.com:465 · 163 smtp.163.com:465 · Gmail smtp.gmail.com:465</em>
+              </label>
+              <label>
+                <span>发件邮箱 / 授权码</span>
+                <div className="form-inline">
+                  <input
+                    value={push.smtpUser}
+                    placeholder="you@qq.com"
+                    spellCheck={false}
+                    onChange={(e) =>
+                      setPush((p) => ({ ...p, smtpUser: e.target.value.trim() }))
+                    }
+                  />
+                  <input
+                    value={push.smtpPass}
+                    type="password"
+                    placeholder="SMTP 授权码"
+                    spellCheck={false}
+                    onChange={(e) =>
+                      setPush((p) => ({ ...p, smtpPass: e.target.value.trim() }))
+                    }
+                  />
+                </div>
+                <em className="dim">QQ/163 在邮箱设置里开启 SMTP 并生成授权码（不是登录密码）</em>
+              </label>
+              <label>
+                <span>收件邮箱</span>
+                <input
+                  value={push.mailTo}
+                  placeholder="留空则发给发件邮箱自己"
+                  spellCheck={false}
+                  onChange={(e) => setPush((p) => ({ ...p, mailTo: e.target.value.trim() }))}
+                />
+                <em className="dim">报告和订阅命中会以邮件形式送达</em>
+              </label>
+              <label>
+                <span>机器人 AI 对话（可选）</span>
+                <div className="form-inline">
+                  <input
+                    value={push.aiBase}
+                    placeholder="https://api.openai.com/v1"
+                    spellCheck={false}
+                    onChange={(e) => setPush((p) => ({ ...p, aiBase: e.target.value.trim() }))}
+                  />
+                  <input
+                    value={push.aiKey}
+                    type="password"
+                    placeholder="API Key"
+                    spellCheck={false}
+                    onChange={(e) => setPush((p) => ({ ...p, aiKey: e.target.value.trim() }))}
+                  />
+                  <input
+                    value={push.aiModel}
+                    placeholder="模型名"
+                    style={{ maxWidth: "9rem" }}
+                    spellCheck={false}
+                    onChange={(e) => setPush((p) => ({ ...p, aiModel: e.target.value.trim() }))}
+                  />
+                </div>
+                <em className="dim">配置后飞书机器人支持自由聊天（OpenAI 兼容接口）；不配则只认指令</em>
+              </label>
+            </div>
+            <div className="form-row">
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={pushBusy}
+                onClick={() => void savePush(false)}
+              >
+                {pushBusy ? "处理中…" : "保存机器人配置"}
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={pushBusy}
+                onClick={() => void savePush(true)}
+              >
+                保存并发测试消息
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={pushBusy}
+                onClick={() => void sendReportNow()}
+              >
+                立即发一份数据报告
+              </button>
+            </div>
+            <em className="dim">
+              飞书对话机器人指令：报告 / 新闻 / github / 套利 / 闲鱼 关键词 / 招聘 关键词 /
+              需求 关键词 / 股票 代码 / 订阅 新闻 AI / 订阅列表 …… 发「帮助」看全部。
             </em>
           </div>
         </Panel>

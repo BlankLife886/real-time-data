@@ -18,6 +18,30 @@ export interface NotifyConfig {
   tgBotToken: string;
   /** Telegram Chat ID（个人或群） */
   tgChatId: string;
+  /** 飞书群自定义机器人 Webhook 地址 */
+  feishuWebhook: string;
+  /** 飞书开放平台应用 App ID（互动机器人，长连接收消息） */
+  feishuAppId: string;
+  /** 飞书应用 App Secret */
+  feishuAppSecret: string;
+  /** SMTP 服务器（如 smtp.qq.com） */
+  smtpHost: string;
+  /** SMTP 端口（465=SSL / 587=STARTTLS） */
+  smtpPort: string;
+  /** SMTP 账号（发件邮箱） */
+  smtpUser: string;
+  /** SMTP 密码 / 授权码 */
+  smtpPass: string;
+  /** 收件邮箱（默认同发件） */
+  mailTo: string;
+  /** 每日报告发送时刻（小时，逗号分隔，如 "9,21"；留空不发） */
+  reportHours: string;
+  /** 机器人 AI 对话：OpenAI 兼容 Base URL（可选） */
+  aiBase: string;
+  /** 机器人 AI 对话：API Key */
+  aiKey: string;
+  /** 机器人 AI 对话：模型名 */
+  aiModel: string;
 }
 
 export const EMPTY_NOTIFY: NotifyConfig = {
@@ -25,6 +49,18 @@ export const EMPTY_NOTIFY: NotifyConfig = {
   serverchanKey: "",
   tgBotToken: "",
   tgChatId: "",
+  feishuWebhook: "",
+  feishuAppId: "",
+  feishuAppSecret: "",
+  smtpHost: "",
+  smtpPort: "465",
+  smtpUser: "",
+  smtpPass: "",
+  mailTo: "",
+  reportHours: "",
+  aiBase: "",
+  aiKey: "",
+  aiModel: "",
 };
 
 const FILE = path.join(process.cwd(), ".data", "notify.json");
@@ -50,6 +86,8 @@ export function notifyChannels(cfg = loadNotifyConfig()): string[] {
   if (cfg.barkUrl.trim()) out.push("bark");
   if (cfg.serverchanKey.trim()) out.push("serverchan");
   if (cfg.tgBotToken.trim() && cfg.tgChatId.trim()) out.push("telegram");
+  if (cfg.feishuWebhook.trim()) out.push("feishu");
+  if (cfg.smtpHost.trim() && cfg.smtpUser.trim() && cfg.smtpPass.trim()) out.push("email");
   return out;
 }
 
@@ -148,6 +186,24 @@ export async function notify(
       wrap(
         "telegram",
         sendTelegram(cfg.tgBotToken.trim(), cfg.tgChatId.trim(), title, body, url),
+      ),
+    );
+  if (cfg.feishuWebhook.trim())
+    tasks.push(
+      wrap(
+        "feishu",
+        import("./feishu").then((m) =>
+          m.sendFeishuWebhook(cfg.feishuWebhook.trim(), title, body, url),
+        ),
+      ),
+    );
+  if (cfg.smtpHost.trim() && cfg.smtpUser.trim() && cfg.smtpPass.trim())
+    tasks.push(
+      wrap(
+        "email",
+        import("./mailer").then((m) =>
+          m.sendMail(cfg, title, url ? `${body}\n\n链接：${url}` : body),
+        ),
       ),
     );
   return Promise.all(tasks);

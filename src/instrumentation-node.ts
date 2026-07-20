@@ -13,6 +13,16 @@ export function scheduleWarmup() {
     .then((m) => m.startWatchScanner())
     .catch(() => {});
 
+  /* 飞书长连接机器人（配置了 AppId/Secret 才会真正连；开机 5 秒后启动） */
+  setTimeout(() => {
+    void import("@/lib/feishu")
+      .then((m) => m.startFeishuBot())
+      .catch(() => {});
+  }, 5000);
+
+  /* 定时数据报告：每分钟对表，命中 reportHours 配置的整点就发一次 */
+  startReportScheduler();
+
   /*
    * 周期保温：无访客时缓存 10 分钟内全部过期，下一个访客要同步等
    * 全量聚合（实测 ~6s）。每 15 分钟后台回源一次，把“倒霉首访”
@@ -23,6 +33,42 @@ export function scheduleWarmup() {
     void warmup().catch(() => {});
     void checkpointDb();
   }, 8 * 60_000);
+  tick.unref();
+}
+
+/** 定时报告：整点对表发送（上海时区），同一小时只发一次 */
+function startReportScheduler() {
+  let lastSentKey = "";
+  const tick = setInterval(async () => {
+    try {
+      const { loadNotifyConfig, notify, notifyChannels } = await import("@/lib/notify");
+      const cfg = loadNotifyConfig();
+      const hours = cfg.reportHours
+        .split(/[,，\s]+/)
+        .map((h) => Number(h))
+        .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23);
+      if (!hours.length || !notifyChannels(cfg).length) return;
+      const now = new Date();
+      const shHour = Number(
+        new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Shanghai",
+          hour: "numeric",
+          hour12: false,
+        }).format(now),
+      );
+      const dayKey = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai",
+      }).format(now);
+      const key = `${dayKey}#${shHour}`;
+      if (!hours.includes(shHour % 24) || key === lastSentKey) return;
+      lastSentKey = key;
+      const { buildReport } = await import("@/lib/report");
+      const report = await buildReport();
+      await notify("时事数据定时报告", report);
+    } catch {
+      /* 本轮失败下轮再试（同小时不重发由 lastSentKey 保证） */
+    }
+  }, 60_000);
   tick.unref();
 }
 
